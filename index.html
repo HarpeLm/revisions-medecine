@@ -6,13 +6,16 @@
   <title>Révisions médecine</title>
   <link rel="stylesheet" href="./style.css">
   <script src="./browser-store.js" defer></script>
+  <script src="./study.js" defer></script>
   <script src="./app.js" defer></script>
 </head>
 <body>
   <div class="shell">
     <aside class="sidebar">
-      <a class="brand" href="#series"><span class="brand-mark" aria-hidden="true">+</span> Révisions médecine</a>
+      <a class="brand" href="#cours"><span class="brand-mark" aria-hidden="true">+</span> Révisions médecine</a>
       <nav aria-label="Navigation principale">
+        <a href="#cours" id="nav-cours">Mes cours</a>
+        <a href="#planning" id="nav-planning">Planning</a>
         <a href="#series" id="nav-series">Séries</a>
         <a href="#erreurs" id="nav-erreurs">À retravailler <span id="nav-count"></span></a>
         <a href="#historique" id="nav-historique">Historique</a>

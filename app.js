@@ -11,6 +11,7 @@ const ready = { quizzes: [], attempts: [], categories: [] };
 let data = ready;
 let category = "SMB";
 let search = "";
+let reviewHistory = false;
 let session = JSON.parse(sessionStorage.getItem("revisions-session") || "null");
 
 function element(tag, attributes = {}, ...children) {
@@ -95,7 +96,7 @@ function openImport() {
   importError.hidden = true;
   document.querySelector("#import-category").replaceChildren(...data.categories.map(value =>
     element("option", { value }, value)));
-  importForm.elements.category.value = category || "SMB";
+  importForm.elements.category.value = (location.hash === "#cours" ? courseCategory : category) || "SMB";
   dialog.showModal();
 }
 
@@ -201,11 +202,18 @@ restoreFile.onchange = async () => {
   }
 };
 
-function history(review) {
+function history(review, course = null) {
   const backupActions = element("div", { class: "actions" },
     button("Exporter le journal", "secondary", exportJournal),
     hosted ? button("Importer un journal", "secondary", () => restoreFile.click()) : "");
-  const attempts = review ? problemAttempts() : data.attempts.slice().reverse();
+  const matches = attempt => !course || courseKey(attempt) === course;
+  const pending = problemAttempts().filter(matches);
+  const failures = data.attempts.filter(attempt => matches(attempt) && !attempt.success).reverse();
+  const showPast = reviewHistory || (course && !pending.length);
+  const attempts = review ? (showPast ? failures : pending) : data.attempts.slice().reverse();
+  const replay = [...new Map(attempts.map(attempt => [
+    attempt.quiz + "/" + attempt.question_id, { quiz: attempt.quiz, question: attempt.question_id },
+  ])).values()];
   const list = element("div", { class: "log" });
   for (const attempt of attempts) {
     list.append(element("details", { class: "log-entry" },
@@ -214,14 +222,25 @@ function history(review) {
       element("p", { class: "question-text" }, attempt.question),
       feedback(attempt)));
   }
+  const filters = element("div", { class: "toolbar" });
+  if (review) {
+    for (const [label, mode] of [["À reprendre", false], ["Toutes les erreurs", true]]) {
+      const toggle = button(label, "secondary", () => { reviewHistory = mode; render(); });
+      toggle.setAttribute("aria-pressed", String(Boolean(showPast) === mode));
+      if (course && !pending.length && !mode) toggle.disabled = true;
+      filters.append(toggle);
+    }
+    if (course) filters.append(link("Retour aux cours", "cours", "quiet"));
+  }
+  const courseName = course ? allCourses().find(item => item.key === course)?.course : "";
   view.replaceChildren(title(review ? "À retravailler" : "Historique",
-    review ? "Erreurs et réponses justes données avec un doute." : "Toutes tes réponses, avec leur correction.",
-    review && attempts.length ? button("Rejouer les questions", "primary", () =>
-      startSession("Questions à retravailler", attempts.map(attempt => ({
-        quiz: attempt.quiz, question: attempt.question_id,
-      })))) : review ? "" : backupActions),
+    review ? courseName || "Retrouve les questions ratées et celles réussies avec un doute."
+      : "Toutes tes réponses, avec leur correction.",
+    review ? (attempts.length ? button("Rejouer les questions", "primary", () =>
+      startSession("Questions à retravailler", replay)) : "") : backupActions),
+  ...(review ? [filters] : []),
   attempts.length ? list : element("p", { class: "empty" },
-    review ? "Aucune question à retravailler pour le moment." : "Tes réponses apparaîtront ici."));
+    review ? "Aucune question dans cette vue." : "Tes réponses apparaîtront ici."));
 }
 
 function saveSession() {
@@ -351,15 +370,17 @@ function updateNav() {
 
 function render() {
   if (data === ready) return;
-  const page = location.hash.slice(1) || "series";
-  for (const name of ["series", "erreurs", "historique"]) {
+  const [page, course] = (location.hash.slice(1) || "cours").split("/");
+  for (const name of ["cours", "planning", "series", "erreurs", "historique"]) {
     const item = document.querySelector("#nav-" + name);
     if (name === page) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
   }
   updateNav();
   if (page === "session") sessionPage();
-  else if (page === "erreurs" || page === "historique") history(page === "erreurs");
+  else if (page === "erreurs" || page === "historique") history(page === "erreurs", course ? decodeURIComponent(course) : null);
+  else if (page === "cours") coursesPage();
+  else if (page === "planning") planningPage();
   else library();
 }
 
@@ -380,6 +401,7 @@ importForm.onsubmit = async event => {
     });
     data = await api("state");
     category = field.category.value;
+    courseCategory = category;
     search = "";
     importForm.reset();
     dialog.close();
@@ -398,7 +420,7 @@ document.querySelector("#close-import").onclick = () => dialog.close();
 dialog.addEventListener("cancel", event => {
   if (importForm.querySelector('button[type="submit"]').disabled) event.preventDefault();
 });
-window.addEventListener("hashchange", () => { showNotice(); render(); window.scrollTo(0, 0); });
+window.addEventListener("hashchange", () => { reviewHistory = false; showNotice(); render(); window.scrollTo(0, 0); });
 api("state").then(state => { data = state; render(); }).catch(error => {
   view.replaceChildren(element("p", { class: "empty" }, "Impossible de charger le journal."));
   showNotice(error.message, true);

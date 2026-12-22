@@ -123,3 +123,33 @@ dialog p { color: var(--muted); }
   .deck-grid { grid-template-columns: 1fr; }
   .card { min-height: 130px; }
 }
+
+.course-panels, .planning-list { display: grid; gap: 18px; }
+.course-panel { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.course-panel h2 { padding: 13px 15px; background: #eaf0e9; font-size: 1rem; text-transform: none; }
+.course-panel h2 .pill { margin-left: 6px; }
+.table-scroll { overflow-x: auto; }
+.course-table { border-collapse: collapse; width: 100%; }
+.course-table th, .course-table td { border-top: 1px solid var(--line); padding: 10px 12px; text-align: left; }
+.course-table thead th { color: var(--muted); font-size: .82rem; font-weight: 650; }
+.course-table tbody th { min-width: 190px; width: 37%; font-size: .93rem; font-weight: 650; }
+.course-table tbody td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.course-table tbody tr:hover { background: #f7faf6; }
+.course-table .score-bar { display: block; min-width: 34px; margin-top: 4px; }
+.score-bar progress { width: 100%; height: 5px; margin: 0; border: 0; border-radius: 9px; background: #f2d5d0; overflow: hidden; }
+.score-bar progress::-webkit-progress-bar { background: #f2d5d0; }
+.score-bar progress::-webkit-progress-value { background: var(--accent); }
+.score-bar progress::-moz-progress-bar { background: var(--accent); }
+.pill.neutral { background: #ebefec; color: var(--muted); }
+.row-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.small { min-height: 34px; padding: 4px 8px; font-size: .83rem; }
+.plan-form select { flex: 1 1 225px; }
+.task-row { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--line); cursor: pointer; }
+.task-row input { width: 1.1rem; height: 1.1rem; }
+.task-course { overflow-wrap: anywhere; }
+button[aria-pressed=true] { border-color: var(--accent); background: var(--pale); }
+@media (max-width: 600px) {
+  .course-table th, .course-table td { padding-inline: 8px; }
+  .task-row { grid-template-columns: auto 1fr auto; }
+  .task-row .pill:last-child { white-space: nowrap; }
+}

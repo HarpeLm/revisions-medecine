@@ -158,10 +158,34 @@ const browserStore = (() => {
     return result;
   }
 
+  function changeStudy(state, body) {
+    const study = state.study ??= {};
+    const updated = new Date().toISOString();
+    if (body.action === "add") {
+      for (const task of body.tasks) study[task.id] ??= { ...task, updated };
+    } else {
+      const task = study[body.id];
+      if (!task) throw new Error("Séance introuvable.");
+      study[task.id] = { ...task, done: body.done, updated };
+    }
+    return { study };
+  }
+
   function checkBackup(backup) {
     const invalid = () => { throw new Error("Sélectionne un journal JSON exporté depuis le site de révision."); };
     if (!backup?.quizzes || Array.isArray(backup.quizzes) || typeof backup.quizzes !== "object"
       || !Array.isArray(backup.attempts)) invalid();
+    if (backup.catalog !== undefined && (!Array.isArray(backup.catalog) ||
+      backup.catalog.some(entry => !validText(entry?.course) || !categories.includes(entry.category)))) invalid();
+    if (backup.study !== undefined) {
+      if (!backup.study || Array.isArray(backup.study) || typeof backup.study !== "object") invalid();
+      for (const [id, task] of Object.entries(backup.study)) {
+        if (id !== task?.id || !/^(?:plan-|[0-9a-f]{8}-)/.test(id) || id.length > 300 ||
+          !validText(task.course) || !categories.includes(task.category) || typeof task.done !== "boolean" ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(task.day) || !Number.isFinite(Date.parse(task.day)) ||
+          !Number.isFinite(Date.parse(task.updated))) invalid();
+      }
+    }
     const types = ["single", "multi", "vf"];
     for (const [id, deck] of Object.entries(backup.quizzes)) {
       if (!/^[\da-f]{24}$/.test(id) || deck?.id !== id || !validText(deck.course)
@@ -189,6 +213,18 @@ const browserStore = (() => {
   }
 
   function restore(state, backup) {
+    state.catalog ??= [];
+    state.study ??= {};
+    const courses = new Set(state.catalog.map(entry => JSON.stringify([entry.category, entry.course])));
+    for (const entry of backup.catalog ?? []) {
+      const key = JSON.stringify([entry.category, entry.course]);
+      if (courses.has(key)) continue;
+      courses.add(key);
+      state.catalog.push(entry);
+    }
+    for (const [id, task] of Object.entries(backup.study ?? {})) {
+      if (!state.study[id] || Date.parse(task.updated) > Date.parse(state.study[id].updated)) state.study[id] = task;
+    }
     for (const [id, deck] of Object.entries(backup.quizzes)) state.quizzes[id] ??= deck;
     const key = attempt => JSON.stringify([attempt.run, attempt.quiz, attempt.question_id]);
     const existing = new Set(state.attempts.map(key));
@@ -211,8 +247,9 @@ const browserStore = (() => {
           id: question.id, type: question.type, text: question.text,
           options: question.options.map(option => option.text),
         })),
-      })), attempts: state.attempts, categories,
+      })), attempts: state.attempts, categories, catalog: state.catalog ?? [], study: state.study ?? {},
     }));
+    if (path === "study") return access("readwrite", state => changeStudy(state, body));
     if (path === "answer") return access("readwrite", state => answer(state, body));
     if (path === "restore") {
       checkBackup(body);
