@@ -161,12 +161,17 @@ const browserStore = (() => {
   function changeStudy(state, body) {
     const study = state.study ??= {};
     const updated = new Date().toISOString();
-    if (body.action === "add") {
-      for (const task of body.tasks) study[task.id] ??= { ...task, updated };
+    if (body.action === "add" || body.action === "schedule") {
+      for (const task of body.tasks) {
+        const previous = study[task.id];
+        if (previous && (body.action === "add" || previous.done || previous.removed)) continue;
+        study[task.id] = { ...task, updated };
+      }
     } else {
       const task = study[body.id];
       if (!task) throw new Error("Séance introuvable.");
-      study[task.id] = { ...task, done: body.done, updated };
+      const changes = body.action === "toggle" ? { done: body.done } : { removed: body.action === "remove" };
+      study[task.id] = { ...task, ...changes, updated };
     }
     return { study };
   }
@@ -215,13 +220,13 @@ const browserStore = (() => {
   function restore(state, backup) {
     state.catalog ??= [];
     state.study ??= {};
-    const courses = new Set(state.catalog.map(entry => JSON.stringify([entry.category, entry.course])));
+    const courseKey = entry => JSON.stringify([entry.category, entry.course]);
+    const courses = new Map(state.catalog.map(entry => [courseKey(entry), entry]));
     for (const entry of backup.catalog ?? []) {
-      const key = JSON.stringify([entry.category, entry.course]);
-      if (courses.has(key)) continue;
-      courses.add(key);
-      state.catalog.push(entry);
+      const key = courseKey(entry);
+      courses.set(key, { ...courses.get(key), ...entry });
     }
+    state.catalog = [...courses.values()];
     for (const [id, task] of Object.entries(backup.study ?? {})) {
       if (!state.study[id] || Date.parse(task.updated) > Date.parse(state.study[id].updated)) state.study[id] = task;
     }

@@ -259,3 +259,71 @@ button[aria-pressed=true] { border-color: #a7bdd3; background: var(--selected); 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+.header-end { display: flex; align-items: center; gap: 12px; }
+.notice { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.plan-review { margin-bottom: 18px; color: var(--muted); }
+.plan-review strong { color: var(--ink); }
+.support-tag { display: block; color: var(--amber); font-size: .75rem; font-weight: 580; }
+.task-row { grid-template-columns: minmax(0, 1fr) auto auto; }
+.task-row > label { display: flex; align-items: center; gap: 10px; cursor: pointer; min-width: 0; }
+.task-row input { flex: 0 0 auto; }
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #111317;
+  --paper: #191c22;
+  --ink: #e8ebf0;
+  --muted: #aab3c1;
+  --line: #323844;
+  --accent: #9dc5f2;
+  --selected: #263547;
+  --good: #a1ddb7;
+  --pale: #1d3129;
+  --danger: #f0aca5;
+  --error-bg: #3a2729;
+  --amber: #ebc792;
+  --amber-bg: #362d21;
+  --dark-secondary: #222630;
+  --dark-primary: #325782;
+  --dark-primary-hover: #3a6391;
+  --dark-good-line: #3a6050;
+  --dark-error-line: #704448;
+}
+[data-theme="dark"] :focus-visible { outline-color: var(--accent); }
+[data-theme="dark"] .primary { color: white; background: var(--dark-primary); border-color: #4a739e; }
+[data-theme="dark"] .primary:hover { background: var(--dark-primary-hover); }
+[data-theme="dark"] input, [data-theme="dark"] select { background: var(--dark-secondary); border-color: #495465; }
+[data-theme="dark"] .course-panel h2, [data-theme="dark"] .option-index,
+[data-theme="dark"] .segments, [data-theme="dark"] .pill.neutral,
+[data-theme="dark"] .card .pill { background: var(--dark-secondary); }
+[data-theme="dark"] .course-table tbody tr:hover { background: var(--dark-secondary); }
+[data-theme="dark"] .selectable:hover { background: var(--dark-secondary); border-color: #53647b; }
+[data-theme="dark"] .selectable:has(:checked) { background: var(--selected); border-color: #6a90bf; }
+[data-theme="dark"] .selectable:has(:checked) .option-index,
+[data-theme="dark"] .segment:has(:checked) span { color: #141c28; background: var(--accent); }
+[data-theme="dark"] .corrected.right { border-color: var(--dark-good-line); }
+[data-theme="dark"] .corrected.wrong { border-color: var(--dark-error-line); }
+[data-theme="dark"] .corrected.right .option-index { background: #2c483b; }
+[data-theme="dark"] .corrected.wrong .option-index { background: #523437; }
+[data-theme="dark"] .session-wrap > progress,
+[data-theme="dark"] .session-wrap > progress::-webkit-progress-bar { background: #303b4b; }
+[data-theme="dark"] .score-bar progress,
+[data-theme="dark"] .score-bar progress::-webkit-progress-bar { background: var(--dark-error-line); }
+[data-theme="dark"] dialog::backdrop { background: #000a; }
+@media (max-width: 620px) {
+  .header-end { order: 0; margin-left: auto; }
+  nav { order: 1; width: 100%; }
+  .task-row { gap: 6px; padding-inline: 8px; }
+}
+
+.undo-notice {
+  position: fixed;
+  inset: auto 16px 16px auto;
+  z-index: 3;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  border: 1px solid var(--line);
+  box-shadow: 0 3px 16px #0002;
+}

@@ -7,6 +7,22 @@ const importForm = document.querySelector("#import-form");
 const importError = document.querySelector("#import-error");
 const restoreFile = document.querySelector("#restore-file");
 const hosted = document.documentElement.dataset.storage !== "server";
+const themeToggle = document.querySelector("#theme-toggle");
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const next = theme === "dark" ? "Clair" : "Sombre";
+  themeToggle.textContent = next;
+  themeToggle.setAttribute("aria-label", "Thème " + next.toLowerCase());
+}
+
+applyTheme(localStorage.getItem("revisions-theme") === "light" ? "light" : "dark");
+themeToggle.onclick = () => {
+  const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  localStorage.setItem("revisions-theme", theme);
+  applyTheme(theme);
+};
+
 const ready = { quizzes: [], attempts: [], categories: [] };
 let data = ready;
 let category = "SMB";
@@ -33,9 +49,13 @@ function link(label, target, style) {
   return element("a", { href: "#" + target, class: style }, label);
 }
 
-function showNotice(message = "", error = false) {
-  notice.textContent = message;
+function showNotice(message = "", error = false, undo = null) {
+  notice.replaceChildren(element("span", {}, message));
+  if (undo) notice.append(button("Annuler", "quiet small", event => {
+    changeStudy(undo, event.currentTarget, "Action annulée.");
+  }));
   notice.classList.toggle("error", error);
+  notice.classList.toggle("undo-notice", Boolean(undo));
   notice.hidden = !message;
 }
 
@@ -232,7 +252,8 @@ function history(review, course = null) {
     }
     if (course) filters.append(link("Retour aux cours", "cours", "quiet"));
   }
-  const courseName = course ? allCourses().find(item => item.key === course)?.course : "";
+  const selectedCourse = course ? allCourses().find(item => item.key === course) : null;
+  const courseName = selectedCourse?.label ?? selectedCourse?.course;
   view.replaceChildren(title(review ? "À retravailler" : "Historique",
     review ? courseName || "Retrouve les questions ratées et celles réussies avec un doute."
       : "Toutes tes réponses, avec leur correction.",
