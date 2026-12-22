@@ -261,7 +261,7 @@ function resultText(titleText, attempts, errorsOnly) {
     if (errorsOnly && attempt.success) return [];
     const verdict = !attempt.success ? "FAUX" : attempt.unsure ? "JUSTE AVEC DOUTE" : "JUSTE";
     const text = [
-      `Question ${index + 1} — ${verdict}`,
+      `Question ${attempt.position ?? index + 1} — ${verdict}`,
       `Cours : ${attempt.category} / ${attempt.course}`,
       attempt.question,
     ];
@@ -318,6 +318,7 @@ function copyResults(titleText, attempts, wrong) {
 
 function showResults(run, currentSession = null) {
   const attempts = data.attempts.filter(attempt => attempt.run === run);
+  if (attempts.every(attempt => Number.isInteger(attempt.position))) attempts.sort((a, b) => a.position - b.position);
   if (!attempts.length) {
     view.replaceChildren(title("Bilan indisponible"),
       link("Retour à l’historique", "historique", "secondary"));
@@ -331,7 +332,7 @@ function showResults(run, currentSession = null) {
   attempts.forEach((attempt, index) => {
     list.append(element("details", { class: "log-entry", open: !attempt.success ? "" : undefined },
       element("summary", {}, resultLabel(attempt),
-        element("span", { class: "result-question" }, `${index + 1}. ${attempt.question}`)),
+        element("span", { class: "result-question" }, `${attempt.position ?? index + 1}. ${attempt.question}`)),
       feedback(attempt, false)));
   });
   view.replaceChildren(title(currentSession ? "Série terminée" : "Bilan du QCM", titleText),
@@ -371,138 +372,10 @@ function correctedChoices(question, attempt) {
       element("div", { class: "choice-copy" },
         element("div", { class: "question-text" }, text),
         verdict ? element("strong", { class: "verdict" }, verdict) : "",
-        reason && grade ? element("p", { class: "question-text rationale" }, reason) : ""));
+        reason ? element("p", { class: "question-text rationale" }, reason) : ""));
   });
 }
 
-function sessionPage() {
-  if (!session) {
-    library();
-    return;
-  }
-  if (session.index >= session.items.length) {
-    sessionResults();
-    return;
-  }
-  const current = session.items[session.index];
-  const deck = data.quizzes.find(deck => deck.id === current.quiz);
-  const question = deck?.questions.find(question => question.id === current.question);
-  if (!question) {
-    view.replaceChildren(title("Question indisponible"), link("Retour aux séries", "series", "secondary"));
-    return;
-  }
-  const single = question.type === "single";
-  const vf = question.type === "vf";
-  const options = element("div", { class: "options" });
-  const form = element("form", {});
-  const correction = data.attempts.find(attempt => attempt.run === session.id &&
-    attempt.quiz === deck.id && attempt.question_id === question.id);
-  if (correction) {
-    options.append(...correctedChoices(question, correction));
-    const status = element("div", { class: "correction-note", role: "status", tabindex: "-1" },
-      resultLabel(correction),
-      correction.explanation ? element("p", { class: "question-text" }, correction.explanation) : "");
-    form.append(options, status, element("div", { class: "quiz-actions" },
-      button(session.index + 1 === session.items.length ? "Voir le résultat" : "Question suivante →",
-        "primary", () => {
-          session.index += 1;
-          saveSession();
-          render();
-          const heading = view.querySelector("h1");
-          heading?.focus();
-          window.scrollTo(0, 0);
-        })));
-  } else {
-    const error = element("p", { class: "form-error", role: "alert", hidden: "" });
-    const unsure = element("input", { type: "checkbox", name: "unsure" });
-    const submit = element("button", { class: "primary", type: "submit" }, "Valider mes réponses");
-    let saving = false;
-
-    async function record(selected) {
-      if (saving) return;
-      saving = true;
-      error.hidden = true;
-      form.setAttribute("aria-busy", "true");
-      const run = session.id;
-      const controls = [...form.querySelectorAll("input, button")];
-      controls.forEach(control => { control.disabled = true; });
-      try {
-        const attempt = await api("answer", {
-          run, quiz: deck.id, question: question.id, selected, unsure: unsure.checked,
-        });
-        if (!data.attempts.some(item => item.run === run && item.quiz === attempt.quiz &&
-          item.question_id === attempt.question_id)) data.attempts.push(attempt);
-        if (location.hash === "#session" && session.id === run) {
-          render();
-          view.querySelector(".correction-note").focus({ preventScroll: true });
-        } else {
-          updateNav();
-        }
-      } catch (failure) {
-        error.textContent = failure.message;
-        error.hidden = false;
-        controls.forEach(control => { control.disabled = false; });
-        if (single) {
-          const picked = options.querySelector("input:checked");
-          if (picked) { picked.checked = false; picked.focus(); }
-        }
-        saving = false;
-        form.removeAttribute("aria-busy");
-      }
-    }
-
-    question.options.forEach((text, index) => {
-      if (vf) {
-        const promptId = "statement-" + index;
-        const choices = ["Vrai", "Faux"].map((label, value) =>
-          element("label", { class: "segment" },
-            element("input", { type: "radio", name: "statement-" + index,
-              value: String(value), required: "" }), element("span", {}, label)));
-        options.append(element("div", { class: "statement" },
-          element("span", { class: "option-index", "aria-hidden": "true" }, optionLabel(index)),
-          element("span", { class: "question-text", id: promptId }, text),
-          element("div", { class: "segments", role: "group", "aria-labelledby": promptId }, choices)));
-        return;
-      }
-      const input = element("input", { class: "choice-input", type: single ? "radio" : "checkbox",
-        name: "option", value: String(index) });
-      if (single) input.onchange = () => { if (input.checked) record([index]); };
-      options.append(element("label", { class: "answer-choice selectable" },
-        input, element("span", { class: "option-index", "aria-hidden": "true" }, optionLabel(index)),
-        element("span", { class: "question-text" }, text)));
-    });
-
-    options.setAttribute("role", "group");
-    options.setAttribute("aria-label", vf ? "Affirmations" : "Propositions");
-    form.append(element("div", { class: "quiz-instructions" },
-      element("span", {}, single ? "Une seule réponse" : vf ? "Vrai ou faux pour chaque affirmation" : "Plusieurs réponses possibles"),
-      element("label", { class: "uncertain" }, unsure, "J’hésite")),
-    options, error);
-    if (!single) form.append(element("div", { class: "quiz-actions" }, submit));
-    form.onsubmit = event => {
-      event.preventDefault();
-      if (single) return;
-      const selected = vf
-        ? [...form.querySelectorAll('.segments input[value="0"]')].flatMap((field, index) => field.checked ? [index] : [])
-        : [...form.querySelectorAll(".choice-input:checked")].map(field => Number(field.value));
-      if (!vf && !selected.length) {
-        error.textContent = "Sélectionne au moins une réponse.";
-        error.hidden = false;
-        return;
-      }
-      record(selected);
-    };
-  }
-  view.replaceChildren(element("div", { class: "session-wrap" },
-    element("div", { class: "session-top" }, link("← Séries", session.returnTo ?? "series", "quiet"),
-      element("span", { class: "meta" }, `${session.index + 1} / ${session.items.length}`)),
-    element("progress", { value: session.index + Number(Boolean(correction)),
-      max: session.items.length, "aria-label": "Progression" }),
-    element("article", { class: "session" },
-      element("p", { class: "meta" }, deck.category + " · " + deck.course),
-      element("h1", { class: "question-text", tabindex: "-1" }, question.text),
-      deck.notice ? element("p", { class: "meta" }, deck.notice) : "", form)));
-}
 
 function updateNav() {
   document.querySelector("#nav-count").textContent = problemAttempts().length || "";

@@ -154,6 +154,7 @@ const browserStore = (() => {
       explanation: question.explanation, rationales: question.options.map(option => option.rationale),
       date: new Date().toISOString(),
     };
+    if (Number.isInteger(body.position) && body.position >= 1) result.position = body.position;
     state.attempts.push(result);
     return result;
   }
