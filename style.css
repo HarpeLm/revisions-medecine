@@ -202,11 +202,26 @@ input[type=radio], input[type=checkbox] { accent-color: var(--accent); }
 summary { cursor: pointer; }
 summary span { margin-right: 8px; }
 .log-entry p { margin-top: 7px; }
-dialog { border: 1px solid var(--line); border-radius: 12px; max-width: min(470px, 94vw); color: var(--ink); padding: 22px; }
+#import-dialog {
+  width: min(720px, calc(100% - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: clamp(16px, 4vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+}
 dialog::backdrop { background: #222b3a68; }
 dialog form, dialog label { display: grid; gap: 6px; }
-dialog form { gap: 12px; }
+dialog form { gap: 15px; }
 dialog p { color: var(--muted); }
+.import-destination { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; }
+#import-form select, #import-form input { width: 100%; min-height: 44px; font-size: 16px; }
+@media (max-width: 520px) {
+  .import-destination { grid-template-columns: 1fr; }
+}
 
 .course-panels > .metrics { margin-bottom: 2px; }
 .course-panel { overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
@@ -348,22 +363,19 @@ button[aria-pressed=true] { border-color: #a7bdd3; background: var(--selected); 
 .collection-arrow { color: var(--muted); font-size: 1.15rem; }
 .collection-link:hover { background: var(--selected); }
 .collection-link:focus-visible { outline-offset: -3px; border-radius: 5px; }
-.course-picker { position: relative; display: grid; gap: 6px; }
+.course-picker { display: grid; gap: 6px; }
 .course-choices {
-  position: absolute;
-  z-index: 1;
-  inset: calc(100% + 4px) 0 auto;
   list-style: none;
   overflow-y: auto;
-  max-height: 188px;
+  overscroll-behavior: contain;
+  max-height: clamp(150px, 33dvh, 320px);
   margin: 0;
   padding: 3px;
   border: 1px solid var(--line);
   border-radius: 7px;
   background: var(--paper);
-  box-shadow: 0 6px 18px #0003;
 }
-.course-choices li { display: grid; padding: 7px 9px; cursor: pointer; border-radius: 4px; }
+.course-choices li { display: grid; padding: 9px 10px; cursor: pointer; border-radius: 4px; }
 .course-choices li:hover, .course-choices li[aria-selected="true"] { background: var(--selected); }
 .course-choices small { color: var(--muted); font-size: .76rem; }
 @media (max-width: 500px) {
@@ -392,3 +404,13 @@ button[aria-pressed=true] { border-color: #a7bdd3; background: var(--selected); 
 .result-question { white-space: pre-wrap; overflow-wrap: anywhere; }
 .saved-results { margin-bottom: 12px; }
 .saved-results .collection { margin-top: 7px; }
+
+@media (max-width: 520px), (max-height: 700px) {
+  #import-form > .actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding-block: 6px;
+    background: var(--paper);
+  }
+}

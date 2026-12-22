@@ -36,8 +36,10 @@
     <form id="import-form">
       <h2 id="import-title">Importer un QCM</h2>
       <p>Choisis un export JSON de notebooklm-py ou un CSV de Notebook2Anki.</p>
-      <label>Matière <select name="category" id="import-category" required></select></label>
-      <label>Chapitre <select name="section" id="import-section" required></select></label>
+      <div class="import-destination">
+        <label>Matière <select name="category" id="import-category" required autofocus></select></label>
+        <label>Chapitre <select name="section" id="import-section" required></select></label>
+      </div>
       <div class="course-picker">
         <label for="import-course">Nom du cours</label>
         <input id="import-course" name="course" maxlength="150" placeholder="Ex. Transport membranaire"

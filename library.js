@@ -173,7 +173,7 @@ function showImportCourses(infer = false) {
 
 importCourse.addEventListener("focus", () => showImportCourses());
 importCourse.addEventListener("input", () => showImportCourses(true));
-importCourse.addEventListener("blur", closeCourseChoices);
+dialog.addEventListener("close", closeCourseChoices);
 importCourse.addEventListener("keydown", event => {
   if (event.key === "Escape" && !importChoices.hidden) {
     event.preventDefault();
