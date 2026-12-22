@@ -131,7 +131,7 @@ function coursesPage() {
         const { right, wrong, revisions, pending } = stats.get(course.key) ?? zero;
         const total = right + wrong;
         const row = element("tr", {},
-          element("th", { scope: "row" }, course.label ?? course.course,
+          element("th", { scope: "row" }, courseLibraryLink(course),
             course.support === "missing" ? element("span", { class: "support-tag" }, "Support à retrouver") : ""),
           element("td", {}, element("span", { class: "count right" }, String(right))),
           element("td", {}, element("span", { class: "count wrong" }, String(wrong))),
@@ -229,8 +229,10 @@ function planningPage() {
     schedule.replaceChildren();
     for (const [day, group] of Map.groupBy(filtered, task => task.day)) {
       const rows = group.map(task => {
-        const course = byKey.get(courseKey(task)) ?? task;
-        const checkbox = element("input", { type: "checkbox", checked: task.done ? "" : undefined });
+        const course = byKey.get(courseKey(task));
+        const name = course?.label ?? task.course;
+        const checkbox = element("input", { type: "checkbox", checked: task.done ? "" : undefined,
+          "aria-label": (task.done ? "Décocher la révision de " : "Marquer comme révisé : ") + name });
         checkbox.onchange = async () => {
           const done = checkbox.checked;
           const saved = await changeStudy({ action: "toggle", id: task.id, done }, checkbox,
@@ -241,12 +243,12 @@ function planningPage() {
           changeStudy({ action: task.removed ? "restore" : "remove", id: task.id }, event.currentTarget,
             task.removed ? "Séance restaurée." : "Séance retirée.",
             { action: task.removed ? "remove" : "restore", id: task.id }));
-        const display = element("span", { class: "task-course" }, course.label ?? course.course,
-          course.support === "missing" ? element("span", { class: "support-tag" }, "Support à retrouver") : "");
+        const display = element("span", { class: "task-course" }, course ? courseLibraryLink(course) : name,
+          course?.support === "missing" ? element("span", { class: "support-tag" }, "Support à retrouver") : "");
         const info = element("span", { class: task.done && !task.removed ? "pill" : "pill neutral" },
           task.done && !task.removed ? "Révisé" : task.category);
-        return element("div", { class: "task-row" }, task.removed ? display : element("label", {}, checkbox, display),
-          info, toggleRemove);
+        return element("div", { class: "task-row" },
+          element("div", { class: "task-main" }, task.removed ? "" : checkbox, display), info, toggleRemove);
       });
       const heading = day === calendarKey() ? "Aujourd’hui · " + dayLabel(day) : dayLabel(day);
       schedule.append(element("section", { class: "course-panel" }, element("h2", {}, heading), rows));

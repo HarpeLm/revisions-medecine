@@ -245,9 +245,12 @@ dialog p { color: var(--muted); }
 .row-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .small { min-height: 33px; padding: 3px 7px; font-size: .81rem; }
 .plan-form select { flex: 1 1 225px; }
-.task-row { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 9px; padding: 9px 13px; border-top: 1px solid var(--line); cursor: pointer; }
-.task-row input { width: 1.05rem; height: 1.05rem; }
+.task-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 9px; padding: 9px 13px; border-top: 1px solid var(--line); }
+.task-row input { flex: 0 0 auto; width: 1.05rem; height: 1.05rem; cursor: pointer; }
+.task-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .task-course { overflow-wrap: anywhere; }
+.course-link { color: var(--accent); text-decoration: none; }
+.course-link:hover, .course-link:focus-visible { text-decoration: underline; }
 button[aria-pressed=true] { border-color: #a7bdd3; background: var(--selected); }
 
 @media (max-width: 1000px) {
@@ -261,7 +264,6 @@ button[aria-pressed=true] { border-color: #a7bdd3; background: var(--selected); 
   .metric { min-width: 0; flex: 1 1 25%; padding-inline: 7px; }
   .metric strong { font-size: 1.1rem; }
   .metric span { font-size: .72rem; }
-  .task-row { grid-template-columns: auto 1fr auto; }
   .course-table th, .course-table td { padding-inline: 8px; }
   .statement { grid-template-columns: 28px minmax(0, 1fr); }
   .segments { grid-column: 2; justify-self: start; }
@@ -280,9 +282,6 @@ button[aria-pressed=true] { border-color: #a7bdd3; background: var(--selected); 
 .plan-review { margin-bottom: 18px; color: var(--muted); }
 .plan-review strong { color: var(--ink); }
 .support-tag { display: block; color: var(--amber); font-size: .75rem; font-weight: 580; }
-.task-row { grid-template-columns: minmax(0, 1fr) auto auto; }
-.task-row > label { display: flex; align-items: center; gap: 10px; cursor: pointer; min-width: 0; }
-.task-row input { flex: 0 0 auto; }
 
 :root[data-theme="dark"] {
   color-scheme: dark;

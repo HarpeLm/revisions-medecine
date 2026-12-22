@@ -72,6 +72,13 @@ function libraryRoute(...parts) {
   return ["series", ...parts.map(encodeURIComponent)].join("/");
 }
 
+function courseLibraryLink(course) {
+  const preferred = sectionFor(course);
+  const locations = data.quizzes.filter(deck => courseKey(deck) === course.key).map(sectionFor);
+  const section = locations.includes(preferred) ? preferred : locations[0] ?? preferred;
+  return link(course.label ?? course.course, libraryRoute(course.category, section, course.key), "course-link");
+}
+
 function libraryCourses(subject, section) {
   const courses = new Map();
   const catalog = allCourses().filter(course => course.category === subject);
