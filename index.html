@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Révisions médecine</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./browser-store.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#series"><span class="brand-mark" aria-hidden="true">+</span> Révisions médecine</a>
+      <nav aria-label="Navigation principale">
+        <a href="#series" id="nav-series">Séries</a>
+        <a href="#erreurs" id="nav-erreurs">À retravailler <span id="nav-count"></span></a>
+        <a href="#historique" id="nav-historique">Historique</a>
+      </nav>
+      <div class="exam"><span>Examen blanc</span><strong>8 janvier 2027</strong></div>
+    </aside>
+    <main>
+      <p class="notice" id="notice" role="status" hidden></p>
+      <input type="file" id="restore-file" accept=".json" aria-label="Choisir un journal JSON" hidden>
+      <div id="view"><p>Chargement des séries…</p></div>
+    </main>
+  </div>
+  <dialog id="import-dialog" aria-labelledby="import-title">
+    <form id="import-form">
+      <h2 id="import-title">Importer un QCM</h2>
+      <p>Choisis un export JSON de notebooklm-py ou un CSV de Notebook2Anki.</p>
+      <label>Matière <select name="category" id="import-category" required></select></label>
+      <label>Nom du cours <input name="course" maxlength="150" placeholder="Ex. Biochimie 5 – Glycolyse" required></label>
+      <label>Fichier JSON ou CSV <input name="file" type="file" accept=".json,.csv" required></label>
+      <p class="form-error" id="import-error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="button" class="secondary" id="close-import">Annuler</button>
+        <button type="submit" class="primary">Importer</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
