@@ -91,11 +91,20 @@ function coursesPage() {
   categories.value = courseCategory;
 
   function showCourses() {
-    const filtered = courses.filter(course => (!courseCategory || course.category === courseCategory) &&
+    const filtered = courses.filter(course => (!courseCategory || course.category === courseCategory || (courseCategory === "SMB" && course.category === "Histologie")) &&
       normalized(course.course).includes(normalized(courseSearch)));
     const zero = { right: 0, wrong: 0, revisions: 0, pending: 0 };
     const tables = Map.groupBy(filtered, course => course.category);
-    panels.replaceChildren();
+    const totals = filtered.reduce((sum, course) => {
+      const current = stats.get(course.key) ?? zero;
+      sum.right += current.right;
+      sum.wrong += current.wrong;
+      sum.revised += Number(current.revisions > 0);
+      return sum;
+    }, { right: 0, wrong: 0, revised: 0 });
+    panels.replaceChildren(element("div", { class: "metrics", "aria-label": "Bilan de la sélection" },
+      metric(filtered.length, "Cours"), metric(totals.right, "Réponses justes"),
+      metric(totals.wrong, "Réponses fausses"), metric(totals.revised, "Cours révisés")));
     for (const [module, entries] of tables) {
       const table = element("table", { class: "course-table", "aria-label": module },
         element("thead", {}, element("tr", {},
@@ -107,8 +116,8 @@ function coursesPage() {
         const total = right + wrong;
         const row = element("tr", {},
           element("th", { scope: "row" }, course.course),
-          element("td", {}, element("span", { class: "pill" }, String(right))),
-          element("td", {}, element("span", { class: "pill wrong" }, String(wrong))),
+          element("td", {}, element("span", { class: "count right" }, String(right))),
+          element("td", {}, element("span", { class: "count wrong" }, String(wrong))),
           element("td", {}, element("strong", {}, String(total)),
             total ? element("span", { class: "score-bar", "aria-hidden": "true" },
               element("progress", { value: right, max: total, tabindex: "-1" })) : ""),
@@ -125,7 +134,7 @@ function coursesPage() {
       }
       table.append(tbody);
       panels.append(element("section", { class: "course-panel" },
-        element("h2", {}, module, " ", element("span", { class: "pill neutral" }, String(entries.length))),
+        element("h2", {}, module, " ", element("span", { class: "section-count" }, String(entries.length))),
         element("div", { class: "table-scroll", tabindex: "0" }, table)));
     }
     if (!filtered.length) {
@@ -137,7 +146,7 @@ function coursesPage() {
   categories.onchange = () => { courseCategory = categories.value; showCourses(); };
   query.oninput = () => { courseSearch = query.value; showCourses(); };
   showCourses();
-  view.replaceChildren(title("Mes cours", "Les scores cumulent toutes les réponses validées, même quand tu refais une question.",
+  view.replaceChildren(title("Mes cours", "",
     button("Importer un QCM", "primary", openImport)),
   element("div", { class: "toolbar" }, categories, query), panels);
 }

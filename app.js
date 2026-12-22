@@ -267,6 +267,31 @@ function sessionResults() {
       link("Voir mes erreurs", "erreurs", "primary")));
 }
 
+function optionLabel(index) {
+  return String.fromCharCode(65 + index);
+}
+
+function correctedChoices(question, attempt) {
+  const multipleStatements = question.type === "vf";
+  return question.options.map((text, index) => {
+    const chosen = attempt.selected.includes(index);
+    const correct = attempt.correct.includes(index);
+    const grade = multipleStatements
+      ? (chosen === correct ? "right" : "wrong")
+      : correct ? "right" : chosen ? "wrong" : "";
+    const verdict = multipleStatements
+      ? `Ta réponse : ${chosen ? "vrai" : "faux"} · Attendu : ${correct ? "vrai" : "faux"}`
+      : correct ? (chosen ? "✓ Bonne réponse · ton choix" : "✓ Bonne réponse") : chosen ? "× Ton choix" : "";
+    const reason = attempt.rationales[index];
+    return element("div", { class: `answer-choice corrected ${grade}` },
+      element("span", { class: "option-index", "aria-hidden": "true" }, optionLabel(index)),
+      element("div", { class: "choice-copy" },
+        element("div", { class: "question-text" }, text),
+        verdict ? element("strong", { class: "verdict" }, verdict) : "",
+        reason && grade ? element("p", { class: "question-text rationale" }, reason) : ""));
+  });
+}
+
 function sessionPage() {
   if (!session) {
     library();
@@ -283,85 +308,117 @@ function sessionPage() {
     view.replaceChildren(title("Question indisponible"), link("Retour aux séries", "series", "secondary"));
     return;
   }
+  const single = question.type === "single";
+  const vf = question.type === "vf";
   const options = element("div", { class: "options" });
-  const error = element("p", { class: "form-error", role: "alert", hidden: "" });
-  const form = element("form", {}, options);
-  const instruction = {
-    single: "Choisis une seule réponse.",
-    multi: "Coche toutes les réponses justes.",
-    vf: "Indique vrai ou faux pour chaque affirmation.",
-  };
+  const form = element("form", {});
   const correction = data.attempts.find(attempt => attempt.run === session.id &&
     attempt.quiz === deck.id && attempt.question_id === question.id);
   if (correction) {
-    options.append(feedback(correction));
-    form.append(element("div", { class: "actions" },
-      button(session.index + 1 === session.items.length ? "Voir le résultat" : "Question suivante",
+    options.append(...correctedChoices(question, correction));
+    const status = element("div", { class: "correction-note", role: "status", tabindex: "-1" },
+      resultLabel(correction),
+      correction.explanation ? element("p", { class: "question-text" }, correction.explanation) : "");
+    form.append(options, status, element("div", { class: "quiz-actions" },
+      button(session.index + 1 === session.items.length ? "Voir le résultat" : "Question suivante →",
         "primary", () => {
           session.index += 1;
           saveSession();
           render();
-          view.querySelector("h1").focus();
+          const heading = view.querySelector("h1");
+          heading?.focus();
+          window.scrollTo(0, 0);
         })));
   } else {
-    question.options.forEach((text, index) => {
-      if (question.type === "vf") {
-        options.append(element("label", { class: "statement" }, element("span", {}, text),
-          element("select", { name: "option", required: "", "aria-label": "Affirmation " + (index + 1) },
-            element("option", { value: "", disabled: "", selected: "" }, "Choisir"),
-            element("option", { value: "true" }, "Vrai"), element("option", { value: "false" }, "Faux"))));
-      } else {
-        options.append(element("label", { class: "answer-choice" },
-          element("input", { type: question.type === "single" ? "radio" : "checkbox",
-            name: "option", value: String(index) }), element("span", {}, text)));
-      }
-    });
-    const submit = element("button", { class: "primary", type: "submit" }, "Valider ma réponse");
-    form.append(element("label", { class: "uncertain" },
-      element("input", { type: "checkbox", name: "unsure" }), "Je doute de ma réponse"),
-    error, element("div", { class: "actions" }, submit));
-    form.onsubmit = async event => {
-      event.preventDefault();
+    const error = element("p", { class: "form-error", role: "alert", hidden: "" });
+    const unsure = element("input", { type: "checkbox", name: "unsure" });
+    const submit = element("button", { class: "primary", type: "submit" }, "Valider mes réponses");
+    let saving = false;
+
+    async function record(selected) {
+      if (saving) return;
+      saving = true;
       error.hidden = true;
-      const selected = question.type === "vf"
-        ? [...form.querySelectorAll("select")].flatMap((field, index) => field.value === "true" ? [index] : [])
-        : [...form.querySelectorAll('input[name="option"]:checked')].map(field => Number(field.value));
-      if (question.type !== "vf" && !selected.length) {
-        error.textContent = "Sélectionne au moins une réponse.";
-        error.hidden = false;
-        return;
-      }
+      form.setAttribute("aria-busy", "true");
       const run = session.id;
-      submit.disabled = true;
+      const controls = [...form.querySelectorAll("input, button")];
+      controls.forEach(control => { control.disabled = true; });
       try {
         const attempt = await api("answer", {
-          run, quiz: deck.id, question: question.id, selected, unsure: form.elements.unsure.checked,
+          run, quiz: deck.id, question: question.id, selected, unsure: unsure.checked,
         });
         if (!data.attempts.some(item => item.run === run && item.quiz === attempt.quiz &&
           item.question_id === attempt.question_id)) data.attempts.push(attempt);
         if (location.hash === "#session" && session.id === run) {
           render();
-          view.querySelector("h1").focus();
+          view.querySelector(".correction-note").focus({ preventScroll: true });
         } else {
           updateNav();
         }
       } catch (failure) {
         error.textContent = failure.message;
         error.hidden = false;
-        submit.disabled = false;
+        controls.forEach(control => { control.disabled = false; });
+        if (single) {
+          const picked = options.querySelector("input:checked");
+          if (picked) { picked.checked = false; picked.focus(); }
+        }
+        saving = false;
+        form.removeAttribute("aria-busy");
       }
+    }
+
+    question.options.forEach((text, index) => {
+      if (vf) {
+        const promptId = "statement-" + index;
+        const choices = ["Vrai", "Faux"].map((label, value) =>
+          element("label", { class: "segment" },
+            element("input", { type: "radio", name: "statement-" + index,
+              value: String(value), required: "" }), element("span", {}, label)));
+        options.append(element("div", { class: "statement" },
+          element("span", { class: "option-index", "aria-hidden": "true" }, optionLabel(index)),
+          element("span", { class: "question-text", id: promptId }, text),
+          element("div", { class: "segments", role: "group", "aria-labelledby": promptId }, choices)));
+        return;
+      }
+      const input = element("input", { class: "choice-input", type: single ? "radio" : "checkbox",
+        name: "option", value: String(index) });
+      if (single) input.onchange = () => { if (input.checked) record([index]); };
+      options.append(element("label", { class: "answer-choice selectable" },
+        input, element("span", { class: "option-index", "aria-hidden": "true" }, optionLabel(index)),
+        element("span", { class: "question-text" }, text)));
+    });
+
+    options.setAttribute("role", "group");
+    options.setAttribute("aria-label", vf ? "Affirmations" : "Propositions");
+    form.append(element("div", { class: "quiz-instructions" },
+      element("span", {}, single ? "Une seule réponse" : vf ? "Vrai ou faux pour chaque affirmation" : "Plusieurs réponses possibles"),
+      element("label", { class: "uncertain" }, unsure, "J’hésite")),
+    options, error);
+    if (!single) form.append(element("div", { class: "quiz-actions" }, submit));
+    form.onsubmit = event => {
+      event.preventDefault();
+      if (single) return;
+      const selected = vf
+        ? [...form.querySelectorAll('.segments input[value="0"]')].flatMap((field, index) => field.checked ? [index] : [])
+        : [...form.querySelectorAll(".choice-input:checked")].map(field => Number(field.value));
+      if (!vf && !selected.length) {
+        error.textContent = "Sélectionne au moins une réponse.";
+        error.hidden = false;
+        return;
+      }
+      record(selected);
     };
   }
   view.replaceChildren(element("div", { class: "session-wrap" },
     element("div", { class: "session-top" }, link("← Séries", "series", "quiet"),
-      element("span", { class: "meta" }, `Question ${session.index + 1} sur ${session.items.length}`)),
+      element("span", { class: "meta" }, `${session.index + 1} / ${session.items.length}`)),
     element("progress", { value: session.index + Number(Boolean(correction)),
       max: session.items.length, "aria-label": "Progression" }),
     element("article", { class: "session" },
       element("p", { class: "meta" }, deck.category + " · " + deck.course),
       element("h1", { class: "question-text", tabindex: "-1" }, question.text),
-      deck.notice ? element("p", { class: "meta" }, deck.notice) : "",
-      correction ? "" : element("p", { class: "muted" }, instruction[question.type]), form)));
+      deck.notice ? element("p", { class: "meta" }, deck.notice) : "", form)));
 }
 
 function updateNav() {
