@@ -195,6 +195,7 @@ const browserStore = (() => {
     for (const [id, deck] of Object.entries(backup.quizzes)) {
       if (!/^[\da-f]{24}$/.test(id) || deck?.id !== id || !validText(deck.course)
         || !validText(deck.title) || !categories.includes(deck.category)
+        || (deck.section !== undefined && (!validText(deck.section) || deck.section.length > 80))
         || !Array.isArray(deck.questions) || !deck.questions.length) invalid();
       const ids = new Set();
       for (const question of deck.questions) {
@@ -230,7 +231,13 @@ const browserStore = (() => {
     for (const [id, task] of Object.entries(backup.study ?? {})) {
       if (!state.study[id] || Date.parse(task.updated) > Date.parse(state.study[id].updated)) state.study[id] = task;
     }
-    for (const [id, deck] of Object.entries(backup.quizzes)) state.quizzes[id] ??= deck;
+    for (const [id, deck] of Object.entries(backup.quizzes)) {
+      const current = state.quizzes[id];
+      if (!current) state.quizzes[id] = deck;
+      else if (deck.section && (!current.section || Date.parse(deck.sectionUpdated) > Date.parse(current.sectionUpdated))) {
+        state.quizzes[id] = { ...current, section: deck.section, sectionUpdated: deck.sectionUpdated };
+      }
+    }
     const key = attempt => JSON.stringify([attempt.run, attempt.quiz, attempt.question_id]);
     const existing = new Set(state.attempts.map(key));
     let added = 0;
@@ -263,11 +270,21 @@ const browserStore = (() => {
     if (path === "import") {
       if (!/\.(json|csv)$/i.test(body.filename)) throw new Error("Sélectionne un fichier JSON ou CSV.");
       if (!validText(body.course)) throw new Error("Indique le nom du cours.");
+      const section = body.section === undefined ? "" : clean(body.section);
+      if (body.section !== undefined && (!section || section.length > 80)) throw new Error("Choisis un chapitre.");
       const deck = await parseDeck({ ...body, course: body.course.trim() });
       return access("readwrite", state => {
-        const duplicate = Boolean(state.quizzes[deck.id]);
-        if (!duplicate) state.quizzes[deck.id] = deck;
-        return { id: deck.id, duplicate };
+        const previous = state.quizzes[deck.id];
+        const moved = Boolean(previous && section && section !== previous.section);
+        if (!previous || moved) {
+          const updated = previous ?? deck;
+          if (section) {
+            updated.section = section;
+            updated.sectionUpdated = new Date().toISOString();
+          }
+          state.quizzes[deck.id] = updated;
+        }
+        return { id: deck.id, duplicate: Boolean(previous), moved };
       });
     }
     throw new Error("Action indisponible.");

@@ -25,8 +25,6 @@ themeToggle.onclick = () => {
 
 const ready = { quizzes: [], attempts: [], categories: [] };
 let data = ready;
-let category = "SMB";
-let search = "";
 let reviewHistory = false;
 let session = JSON.parse(sessionStorage.getItem("revisions-session") || "null");
 
@@ -103,64 +101,13 @@ function deckCard(deck) {
     element("div", { class: "card-top" },
       element("span", { class: "pill" }, deck.category),
       element("span", { class: "meta" }, deck.questions.length + " questions")),
-    element("h3", {}, deck.course),
+    element("h3", {}, deck.title),
     deck.notice ? element("p", { class: "meta" }, deck.notice) : "",
     element("p", { class: "meta" }, hasScore ? `Dernière série · ${score}/${round.length}`
       : round.length ? `${round.length} réponses enregistrées` : "À faire"),
     button("Commencer", "secondary", () => startSession(deck.title, deck.questions.map(question => ({
       quiz: deck.id, question: question.id,
     })))));
-}
-
-function openImport() {
-  importError.hidden = true;
-  document.querySelector("#import-category").replaceChildren(...data.categories.map(value =>
-    element("option", { value }, value)));
-  importForm.elements.category.value = (location.hash === "#cours" ? courseCategory : category) || "SMB";
-  dialog.showModal();
-}
-
-function library() {
-  const smb = data.quizzes.filter(deck => deck.category === "SMB").length;
-  const problems = problemAttempts();
-  const toolbar = element("div", { class: "toolbar" });
-  const filter = element("select", { "aria-label": "Matière" },
-    element("option", { value: "" }, "Toutes les matières"),
-    data.categories.map(value => element("option", { value }, value)));
-  const searchInput = element("input", { type: "search", placeholder: "Rechercher un cours",
-    "aria-label": "Rechercher un cours", value: search });
-  const grid = element("div", { class: "deck-grid" });
-
-  function showDecks() {
-    const query = search.trim().toLocaleLowerCase("fr");
-    const decks = data.quizzes.filter(deck => (!category || category === deck.category) &&
-      (deck.course + " " + deck.title).toLocaleLowerCase("fr").includes(query));
-    decks.sort((a, b) => a.course.localeCompare(b.course, "fr", { numeric: true }));
-    grid.classList.toggle("deck-grid", decks.length > 0);
-    grid.replaceChildren(...(decks.length ? decks.map(deckCard) : [
-      element("p", { class: "empty" }, "Aucune série pour cette recherche."),
-    ]));
-  }
-
-  filter.value = category;
-  filter.onchange = () => { category = filter.value; showDecks(); };
-  searchInput.oninput = () => { search = searchInput.value; showDecks(); };
-  toolbar.append(filter, searchInput);
-  showDecks();
-
-  const content = [title("Séries de QCM", "Objectif SMB · zéro faute",
-    button("Importer un QCM", "primary", openImport)),
-  element("div", { class: "metrics" },
-    metric(smb, "Séries de SMB"), metric(data.attempts.length, "Réponses enregistrées"),
-    metric(problems.length, "Questions à retravailler"))];
-  if (hosted && !data.quizzes.length) {
-    content.push(element("p", { class: "notice" }, "Tes séries et tes réponses sont sauvegardées dans ce navigateur. ",
-      link("Importer un journal existant", "historique")));
-  }
-  if (session && session.index < session.items.length) {
-    content.push(link("Reprendre la série en cours", "session", "secondary"));
-  }
-  view.replaceChildren(...content, element("h2", {}, "Bibliothèque"), toolbar, grid);
 }
 
 const formatDate = date => new Intl.DateTimeFormat("fr-FR", {
@@ -222,7 +169,7 @@ restoreFile.onchange = async () => {
   }
 };
 
-function history(review, course = null) {
+function historyPage(review, course = null) {
   const backupActions = element("div", { class: "actions" },
     button("Exporter le journal", "secondary", exportJournal),
     hosted ? button("Importer un journal", "secondary", () => restoreFile.click()) : "");
@@ -271,7 +218,9 @@ function saveSession() {
 function startSession(titleText, items) {
   if (session && session.index < session.items.length &&
       !window.confirm("Remplacer la série en cours ? Tes réponses déjà validées resteront dans l’historique.")) return;
-  session = { id: crypto.randomUUID(), title: titleText, items, index: 0 };
+  const origin = location.hash.slice(1);
+  session = { id: crypto.randomUUID(), title: titleText, items, index: 0,
+    returnTo: origin.startsWith("series/") ? origin : "series" };
   saveSession();
   if (location.hash === "#session") render();
   else location.hash = "session";
@@ -284,7 +233,7 @@ function sessionResults() {
   view.replaceChildren(title("Série terminée", session.title),
     element("div", { class: "metrics" }, metric(`${right}/${attempts.length}`, "Bonnes réponses"),
       metric(attempts.length - right, "Erreurs"), metric(uncertain, "Justes avec doute")),
-    element("div", { class: "actions" }, link("Retour aux séries", "series", "secondary"),
+    element("div", { class: "actions" }, link("Retour aux séries", session.returnTo ?? "series", "secondary"),
       link("Voir mes erreurs", "erreurs", "primary")));
 }
 
@@ -432,7 +381,7 @@ function sessionPage() {
     };
   }
   view.replaceChildren(element("div", { class: "session-wrap" },
-    element("div", { class: "session-top" }, link("← Séries", "series", "quiet"),
+    element("div", { class: "session-top" }, link("← Séries", session.returnTo ?? "series", "quiet"),
       element("span", { class: "meta" }, `${session.index + 1} / ${session.items.length}`)),
     element("progress", { value: session.index + Number(Boolean(correction)),
       max: session.items.length, "aria-label": "Progression" }),
@@ -448,7 +397,7 @@ function updateNav() {
 
 function render() {
   if (data === ready) return;
-  const [page, course] = (location.hash.slice(1) || "cours").split("/");
+  const [page, ...parts] = (location.hash.slice(1) || "cours").split("/");
   for (const name of ["cours", "planning", "series", "erreurs", "historique"]) {
     const item = document.querySelector("#nav-" + name);
     if (name === page) item.setAttribute("aria-current", "page");
@@ -456,10 +405,10 @@ function render() {
   }
   updateNav();
   if (page === "session") sessionPage();
-  else if (page === "erreurs" || page === "historique") history(page === "erreurs", course ? decodeURIComponent(course) : null);
+  else if (page === "erreurs" || page === "historique") historyPage(page === "erreurs", parts[0] ? decodeURIComponent(parts[0]) : null);
   else if (page === "cours") coursesPage();
   else if (page === "planning") planningPage();
-  else library();
+  else library(parts.map(decodeURIComponent));
 }
 
 importForm.onsubmit = async event => {
@@ -474,17 +423,19 @@ importForm.onsubmit = async event => {
   try {
     if (file.size > 7_000_000) throw new Error("Choisis un fichier de moins de 7 Mo.");
     const result = await api("import", {
-      filename: file.name, content: await file.text(), course: field.course.value,
-      category: field.category.value,
+      filename: file.name, content: await file.text(), course: exactImportCourse()?.course ?? field.course.value,
+      category: field.category.value, section: field.section.value,
     });
     data = await api("state");
-    category = field.category.value;
-    courseCategory = category;
-    search = "";
+    const deck = data.quizzes.find(item => item.id === result.id);
+    courseCategory = deck.category;
     importForm.reset();
     dialog.close();
-    showNotice(result.duplicate ? "Cette série est déjà dans la bibliothèque." : "La série a été importée.");
+    window.history.pushState(null, "", "#" + libraryRoute(deck.category, sectionFor(deck), courseKey(deck)));
+    showNotice(result.moved ? "La série a été rangée dans ce chapitre." :
+      result.duplicate ? "Cette série est déjà dans ce chapitre." : "La série a été importée.");
     render();
+    window.scrollTo(0, 0);
   } catch (failure) {
     importError.textContent = failure.message;
     importError.hidden = false;
@@ -499,7 +450,9 @@ dialog.addEventListener("cancel", event => {
   if (importForm.querySelector('button[type="submit"]').disabled) event.preventDefault();
 });
 window.addEventListener("hashchange", () => { reviewHistory = false; showNotice(); render(); window.scrollTo(0, 0); });
-api("state").then(state => { data = state; render(); }).catch(error => {
-  view.replaceChildren(element("p", { class: "empty" }, "Impossible de charger le journal."));
-  showNotice(error.message, true);
+window.addEventListener("DOMContentLoaded", () => {
+  api("state").then(state => { data = state; render(); }).catch(error => {
+    view.replaceChildren(element("p", { class: "empty" }, "Impossible de charger le journal."));
+    showNotice(error.message, true);
+  });
 });

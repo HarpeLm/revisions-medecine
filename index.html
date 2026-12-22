@@ -8,6 +8,7 @@
   <script src="./browser-store.js" defer></script>
   <script src="./study.js" defer></script>
   <script src="./app.js" defer></script>
+  <script src="./library.js" defer></script>
 </head>
 <body>
   <div class="shell">
@@ -36,7 +37,14 @@
       <h2 id="import-title">Importer un QCM</h2>
       <p>Choisis un export JSON de notebooklm-py ou un CSV de Notebook2Anki.</p>
       <label>Matière <select name="category" id="import-category" required></select></label>
-      <label>Nom du cours <input name="course" maxlength="150" placeholder="Ex. Biochimie 5 – Glycolyse" required></label>
+      <label>Chapitre <select name="section" id="import-section" required></select></label>
+      <div class="course-picker">
+        <label for="import-course">Nom du cours</label>
+        <input id="import-course" name="course" maxlength="150" placeholder="Ex. Transport membranaire"
+          autocomplete="off" role="combobox" aria-controls="import-course-choices" aria-expanded="false"
+          aria-autocomplete="list" required>
+        <ul class="course-choices" id="import-course-choices" role="listbox" aria-label="Cours correspondants" hidden></ul>
+      </div>
       <label>Fichier JSON ou CSV <input name="file" type="file" accept=".json,.csv" required></label>
       <p class="form-error" id="import-error" role="alert" hidden></p>
       <div class="actions">
