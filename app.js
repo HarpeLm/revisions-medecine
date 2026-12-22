@@ -119,7 +119,7 @@ function resultLabel(attempt) {
     !attempt.success ? "Erreur" : attempt.unsure ? "Juste avec doute" : "Juste");
 }
 
-function feedback(attempt) {
+function feedback(attempt, showBadge = true) {
   const items = attempt.options.map((text, index) => {
     const chosen = attempt.selected.includes(index);
     const correct = attempt.correct.includes(index);
@@ -135,7 +135,7 @@ function feedback(attempt) {
       element("strong", { class: chosen === correct ? "right" : "wrong" }, status),
       reason ? element("div", { class: "muted question-text" }, reason) : "");
   });
-  return element("div", { class: "feedback" }, resultLabel(attempt),
+  return element("div", { class: "feedback" }, showBadge ? resultLabel(attempt) : "",
     element("ul", {}, items),
     attempt.explanation ? element("p", { class: "question-text" }, attempt.explanation) : "");
 }
@@ -206,7 +206,7 @@ function historyPage(review, course = null) {
       : "Toutes tes réponses, avec leur correction.",
     review ? (attempts.length ? button("Rejouer les questions", "primary", () =>
       startSession("Questions à retravailler", replay)) : "") : backupActions),
-  ...(review ? [filters] : []),
+  ...(review ? [filters] : attempts.length ? [savedResults(attempts)] : []),
   attempts.length ? list : element("p", { class: "empty" },
     review ? "Aucune question dans cette vue." : "Tes réponses apparaîtront ici."));
 }
@@ -226,15 +226,128 @@ function startSession(titleText, items) {
   else location.hash = "session";
 }
 
-function sessionResults() {
-  const attempts = data.attempts.filter(attempt => attempt.run === session.id);
+function savedResults(attempts) {
+  const groups = Map.groupBy(attempts, attempt => attempt.run);
+  return element("details", { class: "log-entry saved-results" },
+    element("summary", {}, "Bilans de QCM"),
+    element("ul", { class: "collection" }, [...groups].map(([run, answers]) => {
+      const latest = answers[0];
+      const label = new Set(answers.map(answer => answer.quiz)).size > 1
+        ? "Questions à retravailler" : latest.quiz_title || latest.course;
+      return collectionLink(label, "bilan/" + encodeURIComponent(run),
+        answers.filter(answer => answer.success).length + "/" + answers.length,
+        "· " + formatDate(latest.date));
+    })));
+}
+
+function resultCounts(attempts) {
   const right = attempts.filter(attempt => attempt.success).length;
-  const uncertain = attempts.filter(attempt => attempt.success && attempt.unsure).length;
-  view.replaceChildren(title("Série terminée", session.title),
-    element("div", { class: "metrics" }, metric(`${right}/${attempts.length}`, "Bonnes réponses"),
-      metric(attempts.length - right, "Erreurs"), metric(uncertain, "Justes avec doute")),
-    element("div", { class: "actions" }, link("Retour aux séries", session.returnTo ?? "series", "secondary"),
-      link("Voir mes erreurs", "erreurs", "primary")));
+  return { right, wrong: attempts.length - right,
+    unsure: attempts.filter(attempt => attempt.success && attempt.unsure).length };
+}
+
+function answerList(attempt, indexes) {
+  return indexes.map(index => `${optionLabel(index)}. ${attempt.options[index]}`).join(" | ") || "Aucune";
+}
+
+function resultText(titleText, attempts, errorsOnly) {
+  const { right, wrong, unsure } = resultCounts(attempts);
+  const header = [
+    "BILAN QCM — " + titleText,
+    "Date : " + formatDate(attempts.at(-1).date),
+    `Total : ${attempts.length} · Justes : ${right} · Fausses : ${wrong} · Justes avec doute : ${unsure}`,
+  ];
+  const entries = attempts.flatMap((attempt, index) => {
+    if (errorsOnly && attempt.success) return [];
+    const verdict = !attempt.success ? "FAUX" : attempt.unsure ? "JUSTE AVEC DOUTE" : "JUSTE";
+    const text = [
+      `Question ${index + 1} — ${verdict}`,
+      `Cours : ${attempt.category} / ${attempt.course}`,
+      attempt.question,
+    ];
+    if (attempt.type === "vf") {
+      attempt.options.forEach((option, i) => {
+        text.push(`${optionLabel(i)}. ${option} | Ma réponse : ${attempt.selected.includes(i) ? "Vrai" : "Faux"} | Attendu : ${attempt.correct.includes(i) ? "Vrai" : "Faux"}`);
+      });
+    } else {
+      text.push("Ma réponse : " + answerList(attempt, attempt.selected),
+        "Réponse attendue : " + answerList(attempt, attempt.correct));
+    }
+    if (attempt.explanation) text.push("Correction : " + attempt.explanation);
+    const reasons = attempt.type === "vf" ? attempt.options.keys() : new Set([...attempt.selected, ...attempt.correct]);
+    for (const i of reasons) {
+      if (attempt.rationales[i]) text.push(`Explication ${optionLabel(i)} : ${attempt.rationales[i]}`);
+    }
+    if (attempt.unsure && !attempt.success) text.push("J’avais signalé un doute.");
+    return [text.join("\n")];
+  });
+  return [header.join("\n"), ...entries].join("\n\n");
+}
+
+function copyResults(titleText, attempts, wrong) {
+  const preview = element("details", { class: "copy-preview" });
+  const area = element("textarea", { readonly: "", rows: "9", "aria-label": "Bilan du QCM en texte" });
+  const status = element("span", { class: "meta copy-status", role: "status" });
+  const allText = resultText(titleText, attempts, false);
+  area.value = allText;
+  preview.append(element("summary", {}, "Afficher le texte à copier"), area);
+
+  async function copy(errorsOnly) {
+    const text = errorsOnly ? resultText(titleText, attempts, true) : allText;
+    area.value = text;
+    try {
+      await navigator.clipboard.writeText(text);
+      status.textContent = errorsOnly ? "Erreurs copiées." : "Bilan complet copié.";
+    } catch {
+      preview.open = true;
+      area.focus();
+      area.select();
+      let copied = false;
+      try { copied = document.execCommand("copy"); } catch { /* La sélection reste utilisable. */ }
+      status.textContent = copied ? "Texte copié." : "Texte sélectionné. Copie-le avec ⌘ C ou Ctrl C.";
+    }
+  }
+
+  return element("section", { class: "result-copy", "aria-label": "Copier le bilan" },
+    element("div", { class: "actions" },
+      wrong ? button("Copier mes erreurs", "primary", () => copy(true)) : "",
+      button("Copier le bilan complet", wrong ? "secondary" : "primary", () => copy(false)),
+      status),
+    preview);
+}
+
+function showResults(run, currentSession = null) {
+  const attempts = data.attempts.filter(attempt => attempt.run === run);
+  if (!attempts.length) {
+    view.replaceChildren(title("Bilan indisponible"),
+      link("Retour à l’historique", "historique", "secondary"));
+    return;
+  }
+  const first = attempts[0];
+  const titleText = currentSession?.title ?? (new Set(attempts.map(attempt => attempt.quiz)).size > 1
+    ? "Questions à retravailler" : first.quiz_title || first.course);
+  const { right, wrong, unsure } = resultCounts(attempts);
+  const list = element("div", { class: "log result-list" });
+  attempts.forEach((attempt, index) => {
+    list.append(element("details", { class: "log-entry", open: !attempt.success ? "" : undefined },
+      element("summary", {}, resultLabel(attempt),
+        element("span", { class: "result-question" }, `${index + 1}. ${attempt.question}`)),
+      feedback(attempt, false)));
+  });
+  view.replaceChildren(title(currentSession ? "Série terminée" : "Bilan du QCM", titleText),
+    element("div", { class: "metrics" },
+      metric(right, "Justes"), metric(wrong, "Fausses"),
+      metric(attempts.length, "Total"), metric(unsure, "Justes avec doute")),
+    copyResults(titleText, attempts, wrong),
+    element("section", { class: "result-details" }, element("h2", {}, "Tes réponses et la correction"), list),
+    element("div", { class: "actions" },
+      currentSession ? link("Retour aux séries", currentSession.returnTo ?? "series", "secondary")
+        : link("Retour à l’historique", "historique", "secondary"),
+      link("Voir mes erreurs", "erreurs", "quiet")));
+}
+
+function sessionResults() {
+  showResults(session.id, session);
 }
 
 function optionLabel(index) {
@@ -400,11 +513,12 @@ function render() {
   const [page, ...parts] = (location.hash.slice(1) || "cours").split("/");
   for (const name of ["cours", "planning", "series", "erreurs", "historique"]) {
     const item = document.querySelector("#nav-" + name);
-    if (name === page) item.setAttribute("aria-current", "page");
+    if (name === page || (page === "bilan" && name === "historique")) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
   }
   updateNav();
   if (page === "session") sessionPage();
+  else if (page === "bilan") showResults(decodeURIComponent(parts[0] ?? ""));
   else if (page === "erreurs" || page === "historique") historyPage(page === "erreurs", parts[0] ? decodeURIComponent(parts[0]) : null);
   else if (page === "cours") coursesPage();
   else if (page === "planning") planningPage();

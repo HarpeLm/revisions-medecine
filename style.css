@@ -370,3 +370,25 @@ button[aria-pressed=true] { border-color: #a7bdd3; background: var(--selected); 
   .collection-link { grid-template-columns: minmax(0, 1fr) minmax(42px, 30%) 8px; gap: 7px; }
   .collection-link .meta { text-align: right; }
 }
+
+.result-copy { margin-bottom: 22px; }
+.result-copy .actions { justify-content: flex-start; }
+.copy-preview { margin-top: 10px; }
+.copy-preview summary { width: fit-content; color: var(--accent); padding-block: 4px; }
+.copy-preview textarea {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  resize: vertical;
+  background: var(--paper);
+  color: var(--ink);
+  font: .85rem/1.5 ui-monospace, Menlo, monospace;
+}
+.result-details { margin-bottom: 16px; }
+.result-details h2 { margin-bottom: 9px; }
+.result-question { white-space: pre-wrap; overflow-wrap: anywhere; }
+.saved-results { margin-bottom: 12px; }
+.saved-results .collection { margin-top: 7px; }
